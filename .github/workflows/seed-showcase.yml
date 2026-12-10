@@ -1,0 +1,33 @@
+name: Copy verified library showcase
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/seed-showcase.yml']
+permissions:
+  contents: write
+jobs:
+  copy:
+    if: github.repository == 'bibliogavan/bibliogavan.github.io'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Copy only the verified public files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e docs
+          rev=ee1e88c82ad812c4d738e5719fd9ab0eb3a88e25
+          tmp="$(mktemp -d)"
+          curl --fail --silent --show-error --location --retry 2 "https://codeload.github.com/estelrenna-source/bibliogavan-new-arrivals/tar.gz/$rev" -o "$tmp/release.tar.gz"
+          tar --extract --gzip --directory "$tmp" --file "$tmp/release.tar.gz" "bibliogavan-new-arrivals-$rev/docs"
+          mv "$tmp/bibliogavan-new-arrivals-$rev/docs" ./docs
+          test "$(git hash-object docs/index.html)" = e40049ddf50701378e053f0e7c66cc76a7202a77
+          git add -- docs
+          test "$(git write-tree --prefix=docs/)" = 7605cc52e946bed89e13811b7855ce1c9612a23a
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish the verified library showcase files"
+          git push origin HEAD:main
